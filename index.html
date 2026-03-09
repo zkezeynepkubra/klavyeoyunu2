@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Klavye Dedektifi - Görev Başlıyor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050112; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        canvas { display: block; }
+        
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: space-between;
+            padding: 40px 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .interactive { pointer-events: auto; }
+
+        .game-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(25px);
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            padding: 3rem;
+            text-align: center;
+            color: white;
+            box-shadow: 0 0 60px rgba(0, 255, 255, 0.3);
+        }
+
+        .btn-start {
+            background: linear-gradient(45deg, #ff00cc, #3333ff, #00ffcc);
+            background-size: 200% 200%;
+            animation: gradientMove 3s ease infinite;
+            color: white;
+            padding: 22px 70px;
+            border-radius: 100px;
+            font-size: 2.2rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-top: 30px;
+            border: none;
+            box-shadow: 0 15px 40px rgba(0, 255, 255, 0.5);
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.4);
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .btn-start:hover {
+            transform: scale(1.15) translateY(-5px);
+            box-shadow: 0 20px 50px rgba(255, 0, 204, 0.8);
+        }
+
+        /* Klavye Tasarımı */
+        #keyboard-container {
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-radius: 25px;
+            border: 3px solid #00f2fe;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: fit-content;
+            pointer-events: none;
+            box-shadow: 0 -10px 40px rgba(0, 242, 254, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .keyboard-row {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .key {
+            min-width: 44px;
+            height: 44px;
+            background: #1e1e30;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+            transition: all 0.1s;
+            box-shadow: 0 4px 0 #000;
+        }
+
+        .key.active {
+            background: #ffcc00;
+            color: #000;
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #000, 0 0 20px #ffcc00;
+        }
+
+        .key-backspace { width: 85px; background: #ff4757; }
+        .key-enter { width: 85px; background: #2ed573; color: #000; }
+        .key-space { width: 350px; background: #5352ed; }
+
+        /* Oyun Yazıları Alanı */
+        .content-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+            z-index: 20;
+        }
+
+        .target-text {
+            font-size: 4.5rem;
+            font-weight: 900;
+            letter-spacing: 12px;
+            text-shadow: 0 0 40px rgba(255, 255, 255, 0.8);
+            color: #ffffff;
+            margin-bottom: 10px;
+        }
+
+        .user-text {
+            font-size: 4.5rem;
+            color: #00f2fe;
+            min-height: 1.2em;
+            font-weight: 900;
+            text-shadow: 0 0 25px rgba(0, 242, 254, 0.7);
+            filter: drop-shadow(0 0 15px rgba(0,0,0,0.6));
+        }
+
+        .instruction {
+            font-size: 1.6rem;
+            color: #fffa65;
+            margin-bottom: 2rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            background: rgba(0,0,0,0.4);
+            padding: 8px 25px;
+            border-radius: 15px;
+            border: 1px solid rgba(255,250,101,0.3);
+        }
+
+        /* Görev Alanı */
+        .mission-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        #progress-bar {
+            width: 550px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 30px;
+            overflow: hidden;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ff00cc, #3333ff, #00ffcc);
+            background-size: 200% 100%;
+            animation: gradientMove 2s linear infinite;
+            box-shadow: 0 0 15px rgba(51, 51, 255, 0.8);
+            transition: width 0.5s ease;
+        }
+
+        #stats {
+            color: #fff;
+            font-size: 2rem;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-shadow: 3px 3px 0px #ff00cc;
+        }
+
+        .shake { animation: shake 0.4s ease-in-out; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-15px); }
+            60% { transform: translateX(15px); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <!-- Kapak Sayfası -->
+        <div id="screen-start" class="game-card interactive my-auto">
+            <h1 class="text-8xl font-black mb-6 tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-400">KLAVYE DEDEKTİFİ</h1>
+            <p class="text-3xl mb-4 font-extrabold text-white">3 AŞAMALI OYUN İÇİN HAZIR MISIN?</p>
+            <p class="text-4xl mb-10 text-yellow-300 font-black animate-pulse">Hazırsan Başlayalım! 🕵️‍♂️</p>
+            <div class="flex justify-center mb-10">
+                <div class="relative scale-150">
+                    <span class="text-8xl">🕵️‍♂️</span>
+                    <span class="absolute -top-8 -right-8 text-6xl">🚀</span>
+                    <span class="absolute -bottom-6 -left-8 text-6xl animate-bounce">🎮</span>
+                </div>
+            </div>
+            <button class="btn-start" onclick="startGame()">OYUNA BAŞLA</button>
+        </div>
+
+        <!-- Oyun Alanı -->
+        <div id="screen-game" class="hidden w-full h-full flex flex-col items-center justify-between">
+            <div class="mission-area">
+                <div id="stats">GÖREV: 1 / 10</div>
+                <div id="progress-bar"><div id="progress-fill"></div></div>
+            </div>
+
+            <div class="content-area">
+                <div id="level-info" class="instruction">AŞAMA 1: NOKTASIZ KODLAR</div>
+                <div id="target-display" class="target-text">HAZIR...</div>
+                <div id="user-display" class="user-text"></div>
+            </div>
+
+            <div id="keyboard-container"></div>
+        </div>
+
+        <!-- Tebrikler -->
+        <div id="screen-end" class="game-card hidden interactive my-auto">
+            <h1 class="text-8xl font-black mb-8 text-yellow-300">MUHTEŞEMDİN!</h1>
+            <p class="text-4xl mb-12 font-bold text-white">Usta Dedektif Tüm Görevleri Bitirdi! 🏆</p>
+            <div class="text-9xl mb-14 animate-bounce">🎉🌈🔥</div>
+            <button class="btn-start" onclick="location.reload()">TEKRAR OYNA</button>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+
+    const screens = {
+        start: document.getElementById('screen-start'),
+        game: document.getElementById('screen-game'),
+        end: document.getElementById('screen-end')
+    };
+
+    const targetDisplay = document.getElementById('target-display');
+    const userDisplay = document.getElementById('user-display');
+    const levelInfo = document.getElementById('level-info');
+    const progressFill = document.getElementById('progress-fill');
+    const statsText = document.getElementById('stats');
+
+    let gameState = 'START';
+    let currentLevel = 1;
+    let userInput = "";
+    let targetWord = "";
+    
+    // Kelime Grupları
+    const levels = {
+        1: { 
+            name: "AŞAMA 1: YAZMA GÖREVİ", 
+            words: ["BILGISAYAR", "BILGISAYAR", "KLAVYE", "FARE", "EKRAN", "TABLET", "ENTER", "BOŞLUK", "ROBOT", "INTERNET"] 
+        },
+        2: { 
+            name: "AŞAMA 2: HATALARI SİL", 
+            words: [
+                {w: "BILGISAYARR", r: "BILGISAYAR"}, 
+                {w: "KLAVVYE", r: "KLAVYE"}, 
+                {w: "FAARE", r: "FARE"}, 
+                {w: "EKKRAN", r: "EKRAN"}, 
+                {w: "TABBLET", r: "TABLET"},
+                {w: "ENTTER", r: "ENTER"},
+                {w: "BOŞŞLUK", r: "BOŞLUK"},
+                {w: "ROBBOT", r: "ROBOT"},
+                {w: "INTERNNET", r: "INTERNET"},
+                {w: "DOSSYA", r: "DOSYA"}
+            ], 
+            type: "delete" 
+        },
+        3: { 
+            name: "AŞAMA 3: BOŞLUKLU GÖREV", 
+            words: ["ENTER TUŞU", "BOŞLUK TUŞU", "FARE OKU", "EKRAN KART", "DOSYA KLASÖR", "WEB SAYFA", "YAZILIM PROGRAM", "OK TUŞU", "MASA ÜSTÜ", "SES DÜZEY"] 
+        }
+    };
+    let currentWordIndex = 0;
+
+    // Arka Plan Partikülleri
+    let particles = [];
+    let backgroundHue = 0;
+    const flyingSymbols = ["🚀", "✨", "🎮", "👾", "⭐", "🔥", "💎", "🌈", "I", "ı", "01", "10", "Kod", "Robot", "Web", "🖱️", "💻", "⌨️", "🕹️"];
+
+    class Particle {
+        constructor() { this.reset(); }
+        reset() {
+            this.x = Math.random() * width;
+            this.y = Math.random() * height;
+            this.vx = (Math.random() - 0.5) * 4;
+            this.vy = (Math.random() - 0.5) * 4;
+            this.text = flyingSymbols[Math.floor(Math.random() * flyingSymbols.length)];
+            this.size = Math.random() * 30 + 15;
+            this.opacity = Math.random() * 0.8 + 0.1;
+            this.rotation = Math.random() * Math.PI * 2;
+            this.hue = Math.random() * 360;
+        }
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.rotation += 0.03;
+            if (this.x < -150) this.x = width + 150;
+            if (this.x > width + 150) this.x = -150;
+            if (this.y < -150) this.y = height + 150;
+            if (this.y > height + 150) this.y = -150;
+        }
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            ctx.fillStyle = `hsla(${this.hue}, 90%, 70%, ${this.opacity})`;
+            ctx.font = `bold ${this.size}px Arial`;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = `hsla(${this.hue}, 90%, 70%, 0.7)`;
+            ctx.fillText(this.text, 0, 0);
+            ctx.restore();
+        }
+    }
+
+    function init() {
+        resize();
+        for (let i = 0; i < 65; i++) particles.push(new Particle());
+        createKeyboard();
+        animate();
+    }
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+
+    function createKeyboard() {
+        const container = document.getElementById('keyboard-container');
+        container.innerHTML = "";
+        
+        const layout = [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "-", {k: "BACKSPACE", c: "key-backspace", label: "SİL"}],
+            ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Ğ", "Ü"],
+            ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ş", "İ"],
+            ["Z", "X", "C", "V", "B", "N", "M", "Ö", "Ç", ".", {k: "ENTER", c: "key-enter", label: "TAMAM"}],
+            [{k: "SPACE", c: "key-space", label: "BOŞLUK TUŞU"}]
+        ];
+
+        layout.forEach(row => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'keyboard-row';
+            row.forEach(key => {
+                const keyDiv = document.createElement('div');
+                keyDiv.className = 'key';
+                
+                if (typeof key === 'string') {
+                    keyDiv.id = `key-${key}`;
+                    keyDiv.innerText = key;
+                } else {
+                    keyDiv.id = `key-${key.k}`;
+                    keyDiv.innerText = key.label !== undefined ? key.label : key.k;
+                    if (key.c) keyDiv.classList.add(key.c);
+                }
+                
+                rowDiv.appendChild(keyDiv);
+            });
+            container.appendChild(rowDiv);
+        });
+    }
+
+    function animate() {
+        backgroundHue = (backgroundHue + 0.6) % 360;
+        
+        const grad = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, width * 0.9);
+        grad.addColorStop(0, `hsla(${backgroundHue}, 45%, 10%, 1)`);
+        grad.addColorStop(1, '#020108');
+        
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        particles.forEach(p => {
+            p.update();
+            p.draw();
+        });
+        requestAnimationFrame(animate);
+    }
+
+    function startGame() {
+        screens.start.classList.add('hidden');
+        screens.game.classList.remove('hidden');
+        gameState = 'PLAYING';
+        currentLevel = 1;
+        currentWordIndex = 0;
+        loadWord();
+    }
+
+    function loadWord() {
+        userInput = "";
+        const levelData = levels[currentLevel];
+        const rawWord = levelData.words[currentWordIndex];
+        
+        levelInfo.innerText = levelData.name;
+        
+        if (levelData.type === 'delete') {
+            userInput = rawWord.w;
+            targetWord = rawWord.r;
+            targetDisplay.innerText = "DÜZELT: " + targetWord;
+        } else {
+            targetWord = rawWord;
+            targetDisplay.innerText = targetWord;
+        }
+
+        userDisplay.innerText = userInput;
+        updateProgress();
+    }
+
+    function updateProgress() {
+        const totalInLevel = levels[currentLevel].words.length;
+        const progress = (currentWordIndex / totalInLevel) * 100;
+        progressFill.style.width = `${progress}%`;
+        statsText.innerText = `GÖREV: ${currentWordIndex + 1} / ${totalInLevel}`;
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (gameState !== 'PLAYING') return;
+
+        let key = e.key.toUpperCase();
+        
+        // i harfi desteği (I olarak kabul et)
+        if (key === 'İ' || key === 'I' || key === 'ı' || key === 'i') {
+            key = 'I';
+        }
+        
+        if (key === " ") key = "SPACE";
+        
+        let keyId = `key-${key}`;
+        if (e.key.toUpperCase() === 'İ') keyId = 'key-İ';
+        if (e.key.toUpperCase() === 'I') keyId = 'key-I';
+
+        const keyElement = document.getElementById(keyId);
+        if (keyElement) {
+            keyElement.classList.add('active');
+            setTimeout(() => keyElement.classList.remove('active'), 120);
+        }
+
+        if (key === 'BACKSPACE') {
+            userInput = userInput.slice(0, -1);
+            e.preventDefault();
+        } else if (key === 'SPACE') {
+            userInput += " ";
+            e.preventDefault();
+        } else if (e.key.length === 1) {
+            let charToAdd = e.key.toUpperCase();
+            if (charToAdd === 'İ') charToAdd = 'I';
+            userInput += charToAdd;
+        }
+
+        userDisplay.innerText = userInput;
+
+        if (userInput === targetWord) {
+            successEffect();
+        }
+    });
+
+    function successEffect() {
+        userDisplay.style.color = "#00ff88";
+        userDisplay.classList.add('shake');
+        
+        setTimeout(() => {
+            userDisplay.style.color = "#00f2fe";
+            userDisplay.classList.remove('shake');
+            currentWordIndex++;
+            const levelData = levels[currentLevel];
+            
+            if (currentWordIndex >= levelData.words.length) {
+                currentLevel++;
+                currentWordIndex = 0;
+                if (!levels[currentLevel]) {
+                    endGame();
+                } else {
+                    loadWord();
+                }
+            } else {
+                loadWord();
+            }
+        }, 300);
+    }
+
+    function endGame() {
+        gameState = 'END';
+        screens.game.classList.add('hidden');
+        screens.end.classList.remove('hidden');
+    }
+
+    window.addEventListener('resize', resize);
+    init();
+
+</script>
+</body>
+</html>
